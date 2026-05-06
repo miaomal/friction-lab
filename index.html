@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>摩擦力实验室 · 丝滑触控版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Segoe UI', 'Roboto', 'Noto Sans', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+            background: radial-gradient(circle at 10% 30%, #e0eef5, #c0d4e4);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            touch-action: none;
+        }
+        /* 主卡片 – 玻璃质感 */
+        .container {
+            max-width: 820px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(16px);
+            border-radius: 64px 64px 56px 56px;
+            box-shadow: 0 25px 45px -12px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.6) inset;
+            padding: 28px 24px 36px;
+            transition: all 0.2s ease;
+        }
+        /* 主持人气泡 – 灵动感 */
+        #host-dialogue {
+            background: linear-gradient(125deg, #fef9e6, #fff3d1);
+            color: #b45f1b;
+            padding: 20px 28px;
+            border-radius: 48px 48px 48px 32px;
+            font-size: 1.15rem;
+            font-weight: 500;
+            line-height: 1.45;
+            margin-bottom: 30px;
+            box-shadow: 0 12px 18px -10px rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 245, 200, 0.8);
+            transition: all 0.2s;
+        }
+        /* 画布容器 + 按钮 */
+        .canvas-wrapper {
+            position: relative;
+            margin: 0 auto 28px auto;
+            border-radius: 40px;
+            background: #fef7e8;
+            box-shadow: 0 20px 30px -12px rgba(0, 0, 0, 0.25);
+            padding: 8px;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            border-radius: 32px;
+            background: #ffffff;
+            cursor: grab;
+            touch-action: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+        canvas:active {
+            cursor: grabbing;
+        }
+        /* 完美匀速按钮 – 悬浮胶囊 */
+        #perfect-constant-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(44, 124, 182, 0.9);
+            backdrop-filter: blur(8px);
+            color: white;
+            border: none;
+            border-radius: 60px;
+            padding: 8px 24px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25);
+            cursor: pointer;
+            z-index: 20;
+            transition: all 0.2s ease;
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+        #perfect-constant-btn:active {
+            transform: scale(0.95);
+            background: #1f6392;
+        }
+        /* 控制组 – 毛玻璃卡片 */
+        .controls-group {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(8px);
+            border-radius: 36px;
+            padding: 18px 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.05);
+            border: 1px solid rgba(255,255,255,0.8);
+        }
+        .controls-group h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #2c5a7a;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            letter-spacing: -0.2px;
+        }
+        .controls-group button {
+            background: #edf2f7;
+            border: none;
+            color: #1f4e6e;
+            padding: 8px 20px;
+            margin: 0 8px 8px 0;
+            border-radius: 48px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+            border: 1px solid rgba(0, 0, 0, 0.05);
+        }
+        .controls-group button:hover {
+            background: #e2eaf2;
+            transform: translateY(-2px);
+        }
+        .controls-group button.active {
+            background: #ff9f4a;
+            color: white;
+            border-color: #ff8c2a;
+            box-shadow: 0 4px 12px rgba(255, 140, 42, 0.3);
+        }
+        @media (max-width: 600px) {
+            body { padding: 12px; }
+            .container { padding: 20px 16px; border-radius: 48px; }
+            .controls-group button { padding: 6px 16px; font-size: 0.85rem; }
+            #perfect-constant-btn { padding: 6px 18px; font-size: 0.8rem; top: 12px; right: 12px; }
+            #host-dialogue { font-size: 1rem; padding: 16px 20px; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div id="host-dialogue">(๑•̀ㅂ•́)و✧ 欢迎来到摩擦力实验室！手指直接拖拽右侧的弹簧拉环（金色圆环），它会紧紧跟着你的手指！小车实时响应拉力～</div>
+    <div class="canvas-wrapper">
+        <canvas id="simCanvas" width="600" height="250"></canvas>
+        <button id="perfect-constant-btn">✨ 完美匀速</button>
+    </div>
+    <div class="controls-group">
+        <h3>⚖️ 1. 调节压力大小 (小车自重 + 砝码)</h3>
+        <div>
+            <button onclick="setWeight(1, this)" class="active" id="btn-w1">轻 (无砝码)</button>
+            <button onclick="setWeight(2, this)" id="btn-w2">中 (加1个砝码)</button>
+            <button onclick="setWeight(3, this)" id="btn-w3">重 (加2个砝码)</button>
+        </div>
+    </div>
+    <div class="controls-group">
+        <h3> 2. 调节接触面粗糙程度</h3>
+        <div>
+            <button onclick="setRoughness('glass', 0.2, this)" id="btn-r1">光滑玻璃</button>
+            <button onclick="setRoughness('wood', 0.4, this)" class="active" id="btn-r2">普通木板</button>
+            <button onclick="setRoughness('towel', 0.7, this)" id="btn-r3">粗糙毛巾</button>
+        </div>
+    </div>
+</div>
+<script>
+(function(){
+    // ----- DOM 元素 -----
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    const hostDialogue = document.getElementById('host-dialogue');
+    const perfectBtn = document.getElementById('perfect-constant-btn');
+    // ----- 物理参数 -----
+    let weight = 1;            // 1,2,3
+    let roughness = 0.4;      // 摩擦系数
+    let surfaceType = 'wood';  // 'glass', 'wood', 'towel'
+    // 运动变量
+    let carX = 50;             // 小车左边缘X (像素)
+    let velocity = 0;          // 速度 (像素/帧)
+    // 触控拖拽状态
+    let isDragging = false;
+    let dragStretch = 0;       // 弹簧伸长量 (像素), 正值拉伸
+    // 恒定速度模式
+    let constantMode = false;
+    let constantAnimId = null;
+    // 物理常数
+    const MASS = 1.2;          // 虚拟质量 (影响加速度)
+    const SPRING_K = 0.35;     // 劲度系数 (N/像素)
+    const REST_LEN = 30;       // 弹簧原长 (像素)
+    let frictionForce = 0;
+    function updateFriction() {
+        frictionForce = roughness * (weight * 10);
+    }
+    // 挂钩点 X 坐标 (小车右侧)
+    function getHookX() { return carX + 80; }
+    // ========== 引导词库 (精确匹配材质) ==========
+    const dialogues = {
+        weightIncrease: "(o_O) ? 既然小车上加了更多重物，那想要拉动它，测力计的指针是不是得往更大的数值移动才行呢？",
+        weightDecrease: "(＾Ｕ＾)ノ 小车变轻啦！那么维持它滑动，是不是就不需要刚才那么大的拉力了？",
+        toGlass: "(✧◡✧) 换成了光滑的玻璃！既然表面这么滑，拉动它是不是轻松多了，测力计的读数也会变小吧？",
+        toWood: "(・ω・) 换成了普通木板。摩擦力适中，试试拉动看看？",
+        toTowel: "(⊙_⊙;) 哇，表面换成了粗糙的毛巾！在这么粗糙的表面上拉动小车，弹簧是不是会被拉得特别长呢？"
+    };
+    let pendingTimeout = null;
+    function setHostMessage(msg, isTemporary = false) {
+        if (pendingTimeout) clearTimeout(pendingTimeout);
+        hostDialogue.innerText = msg;
+        if (isTemporary) {
+            pendingTimeout = setTimeout(() => {
+                if (!isDragging && !constantMode) {
+                    hostDialogue.innerText = "✨ 调整参数或拖拽拉环继续实验～";
+                } else if (constantMode) {
+                    hostDialogue.innerText = "⚡ 匀速模式中，点击复位或拖拽拉环退出";
+                }
+                pendingTimeout = null;
+            }, 2500);
+        }
+    }
+    // 重置运动 (不清除压力/粗糙度)
+    function resetMotion() {
+        carX = 50;
+        velocity = 0;
+        if (isDragging) {
+            isDragging = false;
+            dragStretch = 0;
+        }
+        if (constantMode) {
+            constantMode = false;
+            if (constantAnimId) cancelAnimationFrame(constantAnimId);
+            perfectBtn.textContent = "✨ 完美匀速";
+            setHostMessage("已退出匀速模式。", true);
+        }
+    }
+    // ----- 压力调节 -----
+    window.setWeight = function(newWeight, btnElem) {
+        if (constantMode) {
+            constantMode = false;
+            if (constantAnimId) cancelAnimationFrame(constantAnimId);
+            perfectBtn.textContent = "✨ 完美匀速";
+        }
+        if (isDragging) { isDragging = false; dragStretch = 0; }
+        if (newWeight === weight) return;
+        if (newWeight > weight) setHostMessage(dialogues.weightIncrease, false);
+        else setHostMessage(dialogues.weightDecrease, false);
+        weight = newWeight;
+        updateActiveBtn('btn-w', btnElem);
+        resetMotion();
+        updateFriction();
+    };
+    // ----- 粗糙度调节 (精确匹配材质) -----
+    window.setRoughness = function(type, newRoughness, btnElem) {
+        if (constantMode) {
+            constantMode = false;
+            if (constantAnimId) cancelAnimationFrame(constantAnimId);
+            perfectBtn.textContent = "✨ 完美匀速";
+        }
+        if (isDragging) { isDragging = false; dragStretch = 0; }
+        if (type === surfaceType) return;
+        if (type === 'glass') setHostMessage(dialogues.toGlass, false);
+        else if (type === 'wood') setHostMessage(dialogues.toWood, false);
+        else if (type === 'towel') setHostMessage(dialogues.toTowel, false);
+        surfaceType = type;
+        roughness = newRoughness;
+        updateActiveBtn('btn-r', btnElem);
+        resetMotion();
+        updateFriction();
+    };
+    function updateActiveBtn(prefix, activeBtn) {
+        document.querySelectorAll(`button[id^="${prefix}"]`).forEach(btn => btn.classList.remove('active'));
+        activeBtn.classList.add('active');
+    }
+    // ----- 完美匀速模式 -----
+    function startConstantMode() {
+        if (constantMode) {
+            resetMotion();
+            setHostMessage("已复位，可继续实验。", true);
+            return;
+        }
+        if (isDragging) { isDragging = false; dragStretch = 0; }
+        velocity = 1.8;
+        constantMode = true;
+        perfectBtn.textContent = "⏹️ 复位";
+        setHostMessage("✨ 完美匀速模式：小车以恒定速度前进，点击复位停止 ✨", false);
+        function step() {
+            if (!constantMode) return;
+            carX += velocity;
+            if (carX > canvas.width - 250) {
+                carX = canvas.width - 250;
+                constantMode = false;
+                perfectBtn.textContent = "✨ 完美匀速";
+                velocity = 0;
+                setHostMessage(" 实验完成 (点击复位) ", false);
+                draw();
+                return;
+            }
+            draw();
+            constantAnimId = requestAnimationFrame(step);
+        }
+        if (constantAnimId) cancelAnimationFrame(constantAnimId);
+        constantAnimId = requestAnimationFrame(step);
+    }
+    perfectBtn.addEventListener('click', startConstantMode);
+    // ----- 物理更新 (每帧) -----
+    function updatePhysics() {
+        if (constantMode) return;
+        let pullForce = (isDragging && dragStretch > 0) ? SPRING_K * dragStretch : 0;
+        let netForce = pullForce - frictionForce;
+        if (!isDragging && Math.abs(velocity) < 0.05 && Math.abs(netForce) < 0.1) {
+            velocity = 0;
+            netForce = 0;
+        }
+        let acc = netForce / MASS;
+        velocity += acc * 0.2;   // 步长因子，平滑运动
+        carX += velocity;
+        // 边界
+        if (carX < 10) { carX = 10; if (velocity < 0) velocity = 0; }
+        if (carX > canvas.width - 250) {
+            carX = canvas.width - 250;
+            if (velocity > 0) velocity = 0;
+            if (isDragging) { isDragging = false; dragStretch = 0; }
+        }
+    }
+    // ----- 完全跟手的触控引擎 (核心) -----
+    function getTouchPosOnCanvas(e) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        const touch = e.touches[0];
+        return {
+            x: (touch.clientX - rect.left) * scaleX,
+            y: (touch.clientY - rect.top) * scaleY
+        };
+    }
+    // 检测是否点中拉环 (金色圆环区域)
+    function isHitRing(tx, ty) {
+        let hookX = getHookX();
+        let currentLen = REST_LEN + (isDragging ? dragStretch : 0);
+        let ringX = hookX + currentLen + 110;
+        let ringY = 155;
+        return Math.hypot(tx - ringX, ty - ringY) < 20;
+    }
+    function handleTouchStart(e) {
+        e.preventDefault();
+        if (constantMode) {
+            constantMode = false;
+            if (constantAnimId) cancelAnimationFrame(constantAnimId);
+            perfectBtn.textContent = "✨ 完美匀速";
+            resetMotion();
+        }
+        let { x, y } = getTouchPosOnCanvas(e);
+        if (isHitRing(x, y)) {
+            isDragging = true;
+            // 根据当前触摸点直接计算初始伸长量（保证跟手）
+            let hookX = getHookX();
+            let ringXAtStart = hookX + REST_LEN + 110;
+            let initialStretch = Math.max(0, x - ringXAtStart);
+            dragStretch = Math.min(80, initialStretch);
+            setHostMessage(" 手指向右拉，弹簧伸长，小车加速！松手后惯性滑动。", true);
+        }
+    }
+    function handleTouchMove(e) {
+        if (!isDragging) return;
+        e.preventDefault();
+        let { x, y } = getTouchPosOnCanvas(e);
+        // 核心：拉环完全跟手 —— 手指X坐标直接决定拉环位置，反推伸长量
+        let targetRingX = x;
+        let targetSpringEndX = targetRingX - 110;
+        let hookX = getHookX();
+        let newStretch = targetSpringEndX - hookX - REST_LEN;
+        newStretch = Math.min(80, Math.max(0, newStretch));
+        dragStretch = newStretch;
+        if (carX >= canvas.width - 250 && newStretch > 0) {
+            isDragging = false;
+            dragStretch = 0;
+        }
+    }
+    function handleTouchEnd(e) {
+        if (!isDragging) return;
+        e.preventDefault();
+        isDragging = false;
+        dragStretch = 0;
+        setHostMessage("️ 松手啦！小车会因惯性继续滑动，摩擦力让它慢慢停下。", true);
+    }
+    canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+    canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
+    canvas.addEventListener('touchend', handleTouchEnd);
+    canvas.addEventListener('touchcancel', handleTouchEnd);
+    // 鼠标支持（桌面调试）
+    let mouseDragging = false;
+    canvas.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        if (constantMode) {
+            constantMode = false;
+            if (constantAnimId) cancelAnimationFrame(constantAnimId);
+            perfectBtn.textContent = "✨ 完美匀速";
+            resetMotion();
+        }
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        let mx = (e.clientX - rect.left) * scaleX;
+        let my = (e.clientY - rect.top) * scaleY;
+        if (isHitRing(mx, my)) {
+            mouseDragging = true;
+            isDragging = true;
+            let hookX = getHookX();
+            let ringXAtStart = hookX + REST_LEN + 110;
+            let initialStretch = Math.max(0, mx - ringXAtStart);
+            dragStretch = Math.min(80, initialStretch);
+            setHostMessage(" 拖拽拉环", true);
+        }
+    });
+    window.addEventListener('mousemove', (e) => {
+        if (!mouseDragging || !isDragging) return;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        let mx = (e.clientX - rect.left) * scaleX;
+        let targetRingX = mx;
+        let targetSpringEndX = targetRingX - 110;
+        let hookX = getHookX();
+        let newStretch = targetSpringEndX - hookX - REST_LEN;
+        newStretch = Math.min(80, Math.max(0, newStretch));
+        dragStretch = newStretch;
+        if (carX >= canvas.width - 250 && newStretch > 0) {
+            isDragging = false;
+            dragStretch = 0;
+            mouseDragging = false;
+        }
+    });
+    window.addEventListener('mouseup', () => {
+        if (mouseDragging) {
+            mouseDragging = false;
+            isDragging = false;
+            dragStretch = 0;
+            setHostMessage("️ 松手", true);
+        }
+    });
+    // ----- 绘图函数 (动态弹簧，金色拉环) -----
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // 地面
+        if (surfaceType === 'glass') ctx.fillStyle = '#cae9ff';
+        else if (surfaceType === 'wood') ctx.fillStyle = '#e0c8a0';
+        else ctx.fillStyle = '#bc9a6c';
+        ctx.fillRect(0, 180, canvas.width, 70);
+        ctx.fillStyle = "#4a3b2a";
+        ctx.font = "14px 'Segoe UI'";
+        ctx.fillText(`当前表面: ${surfaceType === 'glass' ? '光滑玻璃' : surfaceType === 'wood' ? '普通木板' : '粗糙毛巾'}`, 12, 235);
+        // 小车
+        ctx.fillStyle = '#ff8c42';
+        ctx.fillRect(carX, 130, 80, 50);
+        ctx.fillStyle = '#4a3b2a';
+        ctx.beginPath();
+        ctx.arc(carX+20, 180, 10, 0, Math.PI*2);
+        ctx.arc(carX+60, 180, 10, 0, Math.PI*2);
+        ctx.fill();
+        // 砝码
+        ctx.fillStyle = '#5d6d7e';
+        if (weight >= 2) ctx.fillRect(carX+15, 100, 50, 30);
+        if (weight === 3) ctx.fillRect(carX+15, 70, 50, 30);
+        // 弹簧长度
+        let springLen = REST_LEN + dragStretch;
+        let hookX = getHookX();
+        let springStartX = hookX;
+        let springEndX = springStartX + springLen;
+        // 绘制弹簧（锯齿线）
+        ctx.beginPath();
+        ctx.moveTo(springStartX, 155);
+        let zigzags = 10;
+        let step = springLen / zigzags;
+        for (let i=1; i<=zigzags; i++) {
+            let yOffset = (i%2===0)?0:(i%4===1?-6:6);
+            ctx.lineTo(springStartX + i*step, 155 + yOffset);
+        }
+        ctx.strokeStyle = '#aa8866';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        // 测力计外壳
+        ctx.fillStyle = '#4caf7a';
+        ctx.fillRect(springEndX, 140, 100, 30);
+        // 拉环（金色）
+        ctx.beginPath();
+        ctx.arc(springEndX + 110, 155, 12, 0, Math.PI*2);
+        ctx.fillStyle = '#f7b731';
+        ctx.fill();
+        ctx.strokeStyle = '#c97e00';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        // 测力计读数
+        let displayForce = 0;
+        if (isDragging) displayForce = SPRING_K * dragStretch;
+        else if (constantMode) displayForce = frictionForce;
+        else if (Math.abs(velocity) > 0.1) displayForce = frictionForce;
+        ctx.fillStyle = '#ffffff';
+        ctx.font = "bold 16px 'Segoe UI'";
+        ctx.fillText(`${displayForce.toFixed(1)} N`, springEndX + 22, 162);
+    }
+    // 动画循环
+    function animate() {
+        if (!constantMode) updatePhysics();
+        draw();
+        requestAnimationFrame(animate);
+    }
+    updateFriction();
+    resetMotion();
+    animate();
+})();
+</script>
+</body>
+</html>
+
